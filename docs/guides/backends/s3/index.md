@@ -130,7 +130,10 @@ backupstorage.storage.kubestash.com/minio-storage created
 
 Now, we are ready to use this backend to backup our desired data using KubeStash.
 
+> **Note:** If you want to protect your backups from deletion and tampering, even if the storage credentials are stolen, enable [S3 Object Lock](/docs/guides/backends/s3-object-lock/index.md) on the bucket and set `spec.objectLock` in the `BackupStorage`.
+
 ## Next Steps
 
 - Learn how to use KubeStash to backup workloads data from [here](/docs/guides/workloads/overview/index.md).
+- Learn how to protect your backups with S3 Object Lock from [here](/docs/guides/backends/s3-object-lock/index.md).
 - Learn how to use KubeStash to backup stand-alone PVC from [here](/docs/guides/volumes/overview/index.md).
