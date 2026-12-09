@@ -29,23 +29,15 @@ KubeStash does the following with this feature:
 
 ## Choose a Lock Mode
 
-You can run KubeStash on a bucket without Object Lock, or with Object Lock in `Governance` or `Compliance` mode. The table compares them. In all three cases the bucket should be versioned.
-
 | | No Object Lock | `Governance` | `Compliance` |
 |---|---|---|---|
-| `spec.objectLock` | not set | `mode: Governance` | `mode: Compliance` |
-| Who can delete a version before its retention ends | Anyone allowed `s3:DeleteObjectVersion` | Only identities with `s3:BypassGovernanceRetention` | Nobody, not even the root user |
-| Can the retention be shortened or removed | There is no retention | Yes, with `s3:BypassGovernanceRetention` | No, it can only be extended |
-| Someone holds the backup credential (without the bypass permission) | Can erase every version, backups are lost | Backups are protected | Backups are protected |
-| Someone holds an administrator credential or controls the account | Everything can be lost | They can give themselves the bypass permission and delete | Locked versions still cannot be deleted |
-| Cost of a mistake, or of junk written by an attacker | You can delete it at any time | An administrator can remove it | You pay for the storage until the retention ends, and the bucket cannot be emptied before that |
-| Recommended for | Development and testing | When you must be able to remove data early | Production backups that must survive stolen credentials |
+| Delete a version before retention ends | Anyone with `s3:DeleteObjectVersion` | Only with `s3:BypassGovernanceRetention` | Nobody, not even root |
+| Shorten the retention | No retention | Yes, with the bypass permission | No |
+| Stolen backup credential | Backups can be erased | Protected | Protected |
+| Stolen administrator credential | Everything can be lost | Can be bypassed | Still protected |
+| Cost of junk or mistakes | Delete anytime | Admin can remove | Billed until retention ends |
 
-Notes:
-
-- Without `spec.objectLock`, KubeStash behaves as before and only reports the lock settings it finds. With `required: true` it refuses to make the `BackupStorage` `Ready` unless the bucket has Object Lock enabled with a default retention.
-- Object Lock protects against deletion. An attacker can still **overwrite** an object, which creates a new version and leaves the old one in place. [Recovery](#recovery) explains how to go back to the old version.
-- The steps in this guide were verified with `Compliance` mode. The `Governance` column follows the behavior that AWS documents.
+Object Lock stops deletion, not overwriting. An overwrite creates a new version and keeps the old one, see [Recovery](#recovery). The steps in this guide were verified with `Compliance`; the `Governance` column follows the AWS documentation.
 
 ## Before You Begin
 
