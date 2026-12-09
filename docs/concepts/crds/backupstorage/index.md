@@ -105,6 +105,18 @@ spec:
     allowedNamespaces:
       from: All
 ```
+- **spec.objectLock :** `spec.objectLock` specifies how KubeStash should use the [Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) (WORM) feature of the bucket. KubeStash always detects whether the bucket has Object Lock enabled and reports it in [status.objectLock](#backupstorage-status). Use this field to make Object Lock mandatory or to require a specific mode. Currently, only the `s3` provider supports Object Lock. This field has the following sub-fields:
+    - **required :** `required` specifies whether the bucket must have Object Lock enabled with a default retention. If it is `true` and the bucket does not satisfy this, the `BackupStorage` will not be `Ready`.
+    - **mode :** `mode` specifies the Object Lock mode the bucket must use. The valid values for this field are `Compliance` and `Governance`. If it is set and the bucket uses a different mode, the `BackupStorage` will not be `Ready`. Use `Compliance` for ransomware protection, as the retention of an object in `Governance` mode can be removed by a user who has the bypass permission.
+
+Here is an example of `spec.objectLock` that requires a bucket with Object Lock in `Compliance` mode,
+```yaml
+spec:
+  objectLock:
+    required: true
+    mode: Compliance
+```
+To learn how to prepare the bucket and recover from an attack, please visit [here](/docs/guides/backends/s3-object-lock/index.md).
 
 #### Runtime Settings
 Runtime Settings allows to configure runtime environment for the corresponding job. You can specify runtime settings at both pod level and container level.
@@ -156,12 +168,17 @@ KubeStash operator updates `.status` of a BackupStorage. BackupStorage shows the
     - **size :** the amount of data that has been stored in this `Repository`.
     - **synced :** indicates whether the repo is synced with the storage state or not.
     - **error :** specifies the reason in case of `Repository` sync failure.
+- **status.objectLock :** `status.objectLock` shows the Object Lock configuration that KubeStash found on the bucket. It has the following fields:
+    - **enabled :** indicates whether Object Lock is enabled on the bucket.
+    - **mode :** the default retention mode of the bucket (`Compliance` or `Governance`).
+    - **defaultRetention :** the default retention period of the bucket, for example `24h0m0s`.
 - **status.conditions :** `status.conditions` represents list of conditions regarding this `BackupStorage`. The following conditions are set by the KubeStash operator on a `BackupStorage`.
 
-| Condition Type       | Usage                                        |
-|----------------------|----------------------------------------------|
-| `BackendInitialized` | indicates that the backend was initialized.  |
-| `BackendSecretFound` | indicates that the backend secret was found. |
+| Condition Type       | Usage                                                                                                                                                                                                         |
+|----------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `BackendInitialized` | indicates that the backend was initialized.                                                                                                                                                                   |
+| `BackendSecretFound` | indicates that the backend secret was found.                                                                                                                                                                  |
+| `ObjectLockVerified` | indicates whether the bucket satisfies `spec.objectLock`. It is set only when the bucket uses Object Lock or `spec.objectLock.required` is `true`. The reason shows why it is `False`, for example `ObjectLockNotEnabled`, `ObjectLockModeMismatched`, `ObjectLockCheckFailed` or `ObjectLockNotSupported`. |
 
 ## Deleting BackupStorage
 KubeStash allows users to delete only `BackupStorage` or `BackupStorage` along with respective backed up data depending on `.spec.deletionPolicy`. Here, we are going to show how to perform these operations.

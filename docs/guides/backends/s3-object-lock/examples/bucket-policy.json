@@ -1,0 +1,22 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyVersionDeleteAndPolicyChanges",
+      "Effect": "Deny",
+      "Principal": { "AWS": "arn:aws:iam::<account-id>:user/<backup-user>" },
+      "Action": [
+        "s3:DeleteObjectVersion",
+        "s3:PutLifecycleConfiguration",
+        "s3:PutBucketPolicy",
+        "s3:DeleteBucketPolicy",
+        "s3:PutBucketVersioning",
+        "s3:PutBucketObjectLockConfiguration"
+      ],
+      "Resource": [
+        "arn:aws:s3:::kubestash-worm-demo",
+        "arn:aws:s3:::kubestash-worm-demo/*"
+      ]
+    }
+  ]
+}

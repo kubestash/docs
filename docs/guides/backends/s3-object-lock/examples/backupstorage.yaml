@@ -1,0 +1,22 @@
+apiVersion: storage.kubestash.com/v1alpha1
+kind: BackupStorage
+metadata:
+  name: worm-storage
+  namespace: demo
+spec:
+  storage:
+    provider: s3
+    s3:
+      endpoint: https://s3.us-east-2.amazonaws.com
+      bucket: kubestash-worm-demo
+      region: us-east-2
+      prefix: demo
+      secretName: s3-secret
+  usagePolicy:
+    allowedNamespaces:
+      from: All
+  default: false
+  deletionPolicy: Delete
+  objectLock:
+    required: true
+    mode: Compliance
