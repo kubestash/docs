@@ -27,6 +27,26 @@ KubeStash does the following with this feature:
 
 > **Important:** The lock starts when an object is uploaded, and KubeStash does not extend it. A [restic](https://restic.net) repository keeps using old files (for example the repository `config`, the key files and old data packs) for as long as a snapshot needs them. These files leave their lock period while they are still in use. **Object Lock alone therefore does not protect a long-lived repository from someone who holds the backup credentials.** The [hardening step](#harden-the-bucket-recommended) below closes this gap, and we recommend it for every production bucket.
 
+## Choose a Lock Mode
+
+You can run KubeStash on a bucket without Object Lock, or with Object Lock in `Governance` or `Compliance` mode. The table compares them. In all three cases the bucket should be versioned.
+
+| | No Object Lock | `Governance` | `Compliance` |
+|---|---|---|---|
+| `spec.objectLock` | not set | `mode: Governance` | `mode: Compliance` |
+| Who can delete a version before its retention ends | Anyone allowed `s3:DeleteObjectVersion` | Only identities with `s3:BypassGovernanceRetention` | Nobody, not even the root user |
+| Can the retention be shortened or removed | There is no retention | Yes, with `s3:BypassGovernanceRetention` | No, it can only be extended |
+| Someone holds the backup credential (without the bypass permission) | Can erase every version, backups are lost | Backups are protected | Backups are protected |
+| Someone holds an administrator credential or controls the account | Everything can be lost | They can give themselves the bypass permission and delete | Locked versions still cannot be deleted |
+| Cost of a mistake, or of junk written by an attacker | You can delete it at any time | An administrator can remove it | You pay for the storage until the retention ends, and the bucket cannot be emptied before that |
+| Recommended for | Development and testing | When you must be able to remove data early | Production backups that must survive stolen credentials |
+
+Notes:
+
+- Without `spec.objectLock`, KubeStash behaves as before and only reports the lock settings it finds. With `required: true` it refuses to make the `BackupStorage` `Ready` unless the bucket has Object Lock enabled with a default retention.
+- Object Lock protects against deletion. An attacker can still **overwrite** an object, which creates a new version and leaves the old one in place. [Recovery](#recovery) explains how to go back to the old version.
+- The steps in this guide were verified with `Compliance` mode. The `Governance` column follows the behavior that AWS documents.
+
 ## Before You Begin
 
 - You need a Kubernetes cluster and the `kubectl` command-line tool configured to communicate with it. If you do not already have a cluster, you can create one by using [kind](https://kind.sigs.k8s.io/docs/user/quick-start/).
