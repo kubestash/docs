@@ -276,33 +276,33 @@ Afterwards `aws s3 ls` shows the objects again and restores work.
 
 ### Objects Were Overwritten
 
-Roll the prefix back to its **exact state at a time `T` just before the attack**. For every key, the script:
+There is no single required way to recover. What matters is the end state: for every key under the affected prefix, the **current version must be the one that was current at a time `T` just before the attack**. Any tool or script that produces that state works, so you can write your own with the AWS CLI or an SDK. The rule per key is:
 
-- copies the version that was current at `T` forward as the new current version, if it is not already current;
-- hides the key with a plain delete if it did not exist at `T`.
+- if the key existed at `T` and its current version is different, copy the version that was current at `T` forward as the new current version;
+- if the key did not exist at `T`, hide it with a plain delete (this adds a delete marker and removes nothing).
 
-Download [rollback.sh](https://github.com/kubestash/docs/raw/{{< param "info.version" >}}/docs/guides/backends/s3-object-lock/examples/rollback.sh) and first run it in dry-run mode, which prints a summary only:
+As one example, we provide a small bash script, [rollback.sh](https://github.com/kubestash/docs/raw/{{< param "info.version" >}}/docs/guides/backends/s3-object-lock/examples/rollback.sh), that implements this rule. It is a starting point, not a supported tool. Read it and adapt it to your environment before you use it. `<bucket>`, `<region>` and `<prefix>` are the values from your `BackupStorage` (`spec.storage.s3`), and `<T>` is the time just before the attack, for example `2026-12-07T05:51:52Z`. Its dry-run mode prints a summary only:
 
 ```bash
-$ DRY=1 ./rollback.sh kubestash-worm-demo us-east-2 demo/ 2026-12-07T05:51:52Z
+$ DRY=1 ./rollback.sh <bucket> <region> <prefix> <T>
 keys: 3843  already as at T: 0  hidden at T: 3755  to copy back: 88  to hide (did not exist at T): 0
 ```
 
 If the numbers look right, run it without `DRY=1`:
 
 ```bash
-$ ./rollback.sh kubestash-worm-demo us-east-2 demo/ 2026-12-07T05:51:52Z
+$ ./rollback.sh <bucket> <region> <prefix> <T>
 copied back: 88 failed: 0   hidden: 0 failed: 0
 ```
 
-Keep the following in mind:
+Whatever tool you use, keep the following in mind:
 
 - Files created after `T` are hidden **whoever wrote them**, because a legitimate new file cannot be told apart from one the attacker planted. Backups taken after `T` are lost. Backups up to `T` restore normally.
 - Choose `T` earlier rather than later. A restic repository only grows, so going back further costs you backups, but it does not cost correctness.
-- The junk versions the attacker wrote stay in the bucket until their lock expires. That is why the script adds new versions and delete markers instead of deleting.
-- KubeStash keeps some metadata in the bucket outside the repository directories. The file `metadata.yaml` at the root of the `BackupStorage` prefix lists all the repositories of that prefix, so an overwritten `metadata.yaml` blocks the recovery of **every** repository on it. If it was overwritten, roll back that key too, using its full name as the prefix:
+- The junk versions the attacker wrote stay in the bucket until their lock expires. That is why the recovery adds new versions and delete markers instead of deleting.
+- KubeStash keeps some metadata in the bucket outside the repository directories. The file `metadata.yaml` at the root of the `BackupStorage` prefix lists all the repositories of that prefix, so an overwritten `metadata.yaml` blocks the recovery of **every** repository on it. If it was overwritten, roll back that key too. With the example script, use its full name as the prefix:
   ```bash
-  $ ./rollback.sh kubestash-worm-demo us-east-2 demo/metadata.yaml 2026-12-07T05:51:52Z
+  $ ./rollback.sh <bucket> <region> <prefix>metadata.yaml <T>   # e.g. prefix demo/ gives demo/metadata.yaml
   ```
 
 ### Restore into a New Cluster

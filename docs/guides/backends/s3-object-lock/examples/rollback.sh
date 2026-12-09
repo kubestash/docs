@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# EXAMPLE ONLY: one way to implement the recovery rule, not a supported or recommended tool. Review and adapt it before use.
 # Roll back a prefix of a versioned bucket to its EXACT state just before time T.
 # Run it with the ADMIN identity, not with the backup user.
 #
@@ -11,7 +12,7 @@
 #
 # Usage:  DRY=1 ./rollback.sh <bucket> <region> <prefix> <T>    # print the plan only
 #         ./rollback.sh <bucket> <region> <prefix> <T>          # apply it
-# Example: DRY=1 ./rollback.sh kubestash-worm-demo us-east-2 demo/ 2026-12-07T05:51:52Z
+# Example: DRY=1 ./rollback.sh <bucket> <region> <prefix> <T>    # T like 2026-12-07T05:51:52Z
 set -uo pipefail
 BUCKET="${1:?usage: $0 <bucket> <region> <prefix> <T, e.g. 2026-12-07T05:51:52Z>}"
 REGION="${2:?region}"
