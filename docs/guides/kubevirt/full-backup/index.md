@@ -20,7 +20,7 @@ This guide will show you how to use KubeStash to take full backups of a [KubeVir
 
 - You need a Kubernetes cluster and a `kubectl` configured to talk to it.
 
-- Install KubeStash in your cluster following the steps [here](/docs/setup/README.md).
+- Install KubeStash `v2026.11.10` or later in your cluster following the steps [here](/docs/setup/README.md). Earlier releases cannot restore a VM under a new name or into another namespace.
 
 - Install [KubeVirt](https://kubevirt.io/user-guide/cluster_admin/installation/) and [CDI](https://github.com/kubevirt/containerized-data-importer). KubeVirt needs the `Snapshot` feature gate to back up a running VM. Add it to the `KubeVirt` resource with `kubectl -n kubevirt edit kubevirt kubevirt`:
 
@@ -43,7 +43,7 @@ This guide will show you how to use KubeStash to take full backups of a [KubeVir
 
   If your cluster has no hardware virtualization (for example, a test cluster in a VM), set `spec.configuration.developerConfiguration.useEmulation: true` in the `KubeVirt` resource.
 
-- Ensure a `VolumeSnapshotClass` exists. Backing up a running VM needs a CSI driver that supports volume snapshots, with a `VolumeSnapshotClass` for it.
+- Ensure a default `VolumeSnapshotClass` exists. Backing up a running VM needs a CSI driver that supports volume snapshots, with a `VolumeSnapshotClass` for it. Mark the class as default with the annotation `snapshot.storage.kubernetes.io/is-default-class: "true"`. If the driver has more than one `VolumeSnapshotClass`, KubeVirt uses the default one, and the backup fails if none is marked default.
 
   ```bash
   $ kubectl get volumesnapshotclasses
@@ -503,6 +503,63 @@ $ cat /home/cirros/note.txt
 hello from the full-backup test
 ```
 
+### Restore into a Different Namespace
+
+A `RestoreSession` in another namespace can restore from the `Repository` in `demo` with `spec.dataSource.namespace`. The target namespace must be allowed by the `usagePolicy` of the `BackupStorage` (ours allows all namespaces), and it needs an encryption Secret with the **same password** as the one in `demo`:
+
+```bash
+$ kubectl create ns demo-restore
+namespace/demo-restore created
+
+$ kubectl -n demo-restore create secret generic encryption-secret --from-literal=RESTIC_PASSWORD='<your-password>'
+secret/encryption-secret created
+```
+
+Below is the YAML of the `RestoreSession`:
+
+```yaml
+apiVersion: core.kubestash.com/v1alpha1
+kind: RestoreSession
+metadata:
+  name: vmtest-restore-xns
+  namespace: demo-restore
+spec:
+  dataSource:
+    namespace: demo
+    repository: vmtest-repo
+    snapshot: latest
+    encryptionSecret:
+      name: encryption-secret
+      namespace: demo-restore
+  addon:
+    name: kubevirt
+    tasks:
+    - name: volume-restore
+      params:
+        targetName: vmtest-xns
+        targetNamespace: demo-restore
+    - name: manifest-restore
+      params:
+        targetName: vmtest-xns
+        targetNamespace: demo-restore
+```
+
+```bash
+$ kubectl apply -f https://github.com/kubestash/docs/raw/{{< param "info.version" >}}/docs/guides/kubevirt/full-backup/examples/restoresession-cross-namespace.yaml
+restoresession.core.kubestash.com/vmtest-restore-xns created
+
+$ kubectl get restoresessions.core.kubestash.com -n demo-restore
+NAME                 REPOSITORY    PHASE       DURATION   AGE
+vmtest-restore-xns   vmtest-repo   Succeeded   1m21s      114s
+
+$ kubectl -n demo-restore get vm,pvc
+NAME                                   AGE   STATUS    READY
+virtualmachine.kubevirt.io/vmtest-xns  40s   Running   True
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   STORAGECLASS
+persistentvolumeclaim/vmtest-xns-root   Bound    pvc-9b012d3f-415b-4b06-b0a9-ff8c957e1117   5Gi        longhorn
+```
+
 ## Cleaning Up
 
 ```bash
@@ -511,6 +568,7 @@ kubectl delete -n demo restoresession --all
 kubectl delete -n demo vm --all
 kubectl delete -n demo backupstorage s3-storage
 kubectl delete -n demo retentionpolicy demo-retention
+kubectl delete ns demo-restore
 kubectl delete ns demo
 ```
 
