@@ -20,7 +20,7 @@ This guide will show you how to use a KubeStash `KubeVirtArchiver` to back up Ku
 
 - You need a Kubernetes cluster and a `kubectl` configured to talk to it.
 
-- Install KubeStash in your cluster following the steps [here](/docs/setup/README.md).
+- Install KubeStash `v2026.11.10` or later in your cluster following the steps [here](/docs/setup/README.md). The KubeVirt archiver is not available in earlier releases.
 
 - Install [KubeVirt](https://kubevirt.io/user-guide/cluster_admin/installation/) and [CDI](https://github.com/kubevirt/containerized-data-importer). KubeVirt needs:
   - the `IncrementalBackup` feature gate, for changed block tracking and `VirtualMachineBackup`,
