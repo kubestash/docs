@@ -12,7 +12,7 @@ menu_name: docs_{{ .version }}
 section_menu_id: kubestash-addons
 ---
 
-{{< notice type="warning" message="If you are using a KubeDB-managed PostgreSQL database, please refer to the following [guide](https://kubedb.com/docs/latest/guides/postgres/backup/kubestash/overview/). This guide covers backup and restore procedures for externally managed PostgreSQL databases." >}}
+{{< notice type="warning" message="If you are using a KubeDB-managed PostgreSQL database, please refer to the following [guide](https://kubedb.com/docs/latest/guides/postgres/backup/kubestash/overview/). This guide covers backup and restore procedures for externally managed PostgreSQL databases. For a KubeDB-managed database, set the `target` of the `BackupConfiguration` to the `Postgres` object itself (`apiGroup: kubedb.com`, `kind: Postgres`), not to an `AppBinding`." >}}
 
 # Backup and Restore PostgreSQL database using KubeStash
 
